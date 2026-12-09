@@ -115,7 +115,8 @@ pub fn repo_worktree_dir(raw: &str, repo_root: &Path, bare: bool) -> Option<Path
             Component::Normal(name) => Some(name),
             _ => None,
         })
-        .is_some_and(|first| first.eq_ignore_ascii_case(".git"));
+        .and_then(|first| first.to_str())
+        .is_some_and(names_git_dir);
 
     if !stays_inside || enters_git_dir {
         display::print_note(&format!(
@@ -142,6 +143,29 @@ pub fn repo_worktree_dir(raw: &str, repo_root: &Path, bare: bool) -> Option<Path
         }
     }
     Some(dir)
+}
+
+fn names_git_dir(name: &str) -> bool {
+    let visible: String = name.chars().filter(|&c| !is_hfs_ignorable(c)).collect();
+    if visible.eq_ignore_ascii_case(".git") {
+        return true;
+    }
+    let lower = name.to_ascii_lowercase();
+    // NTFS ignores trailing dots and spaces, `git~1` is the 8.3 name, `:` starts a stream name.
+    lower
+        .strip_prefix(".git")
+        .or_else(|| lower.strip_prefix("git~1"))
+        .is_some_and(|rest| {
+            let before_stream = rest.split(':').next().unwrap_or_default();
+            before_stream.chars().all(|c| c == '.' || c == ' ')
+        })
+}
+
+fn is_hfs_ignorable(c: char) -> bool {
+    matches!(
+        c,
+        '\u{200c}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{206a}'..='\u{206f}' | '\u{feff}'
+    )
 }
 
 pub fn load_worktree_dir_from_path(dir: &Path) -> anyhow::Result<Option<String>> {
@@ -310,6 +334,20 @@ post_create = "npm install"
             repo_worktree_dir("./wt", root, false),
             Some(root.join("./wt"))
         );
+        for raw in [
+            ".github",
+            ".gitx",
+            "git",
+            "git~2",
+            "wt/.git",
+            ".git-worktrees",
+        ] {
+            assert_eq!(
+                repo_worktree_dir(raw, root, false),
+                Some(root.join(raw)),
+                "{raw}"
+            );
+        }
     }
 
     #[test]
@@ -322,6 +360,15 @@ post_create = "npm install"
             "wt/../../outside",
             ".git",
             ".GIT/hooks",
+            "./.git/wt",
+            ".git.",
+            ".git ",
+            ".git. .",
+            ".git::$INDEX_ALLOCATION",
+            "GIT~1",
+            "git~1/wt",
+            ".g\u{200c}it",
+            "\u{feff}.GiT",
         ] {
             assert_eq!(repo_worktree_dir(raw, root, false), None, "{raw}");
         }

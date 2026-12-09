@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.4.2](https://github.com/morellodev/arbor/compare/v0.4.1...v0.4.2) - 2026-12-09
+
+### Fixed
+
+- ignore worktree_dir names that NTFS or HFS+ open as .git ([#40](https://github.com/morellodev/arbor/pull/40))
+- ignore a repo's worktree_dir when it goes through a symlink
+
 ## [0.4.1](https://github.com/morellodev/arbor/compare/v0.4.0...v0.4.1) - 2026-10-09
 
 ### Fixed

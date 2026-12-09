@@ -128,7 +128,20 @@ pub fn repo_worktree_dir(raw: &str, repo_root: &Path, bare: bool) -> Option<Path
     if bare {
         return None;
     }
-    Some(repo_root.join(path))
+    let mut dir = repo_root.to_path_buf();
+    for component in path.components() {
+        dir.push(component);
+        if dir.is_symlink() {
+            display::print_note(&format!(
+                "Ignored worktree_dir {raw} from .arbor.toml: {} is a symlink, so the \
+                 worktree could land outside the repo. Set worktree_dir in \
+                 ~/.arbor/config.toml for other locations",
+                display::shorten_path(&dir)
+            ));
+            return None;
+        }
+    }
+    Some(dir)
 }
 
 pub fn load_worktree_dir_from_path(dir: &Path) -> anyhow::Result<Option<String>> {

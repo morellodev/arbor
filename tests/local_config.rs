@@ -60,6 +60,50 @@ fn add_ignores_local_worktree_dir_outside_the_repo() {
     );
 }
 
+#[cfg(unix)]
+fn assert_add_ignores_symlinked_worktree_dir(worktree_dir: &str, link: &str) {
+    let env = TestEnv::new();
+    let target = env.home.path().join("outside");
+    fs::create_dir(&target).unwrap();
+    std::os::unix::fs::symlink(&target, env.repo.path().join(link)).unwrap();
+    commit_arbor_toml(&env, &format!("worktree_dir = \"{worktree_dir}\"\n"));
+
+    let output = env.arbor(&["add", "feat"]).output().unwrap();
+    assert!(
+        output.status.success(),
+        "add should succeed, stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    assert_eq!(
+        fs::read_dir(&target).unwrap().count(),
+        0,
+        "a symlink in worktree_dir must not place worktrees outside the repo"
+    );
+    assert!(
+        Path::new(&stdout_path(&output)).starts_with(env.home.path().join(".arbor/worktrees")),
+        "should fall back to the configured worktree_dir, got: {}",
+        stdout_path(&output)
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("Ignored worktree_dir"),
+        "should explain why worktree_dir was ignored, got: {stderr}"
+    );
+}
+
+#[test]
+#[cfg(unix)]
+fn add_ignores_local_worktree_dir_that_is_a_symlink() {
+    assert_add_ignores_symlinked_worktree_dir("wt", "wt");
+}
+
+#[test]
+#[cfg(unix)]
+fn add_ignores_local_worktree_dir_under_a_symlink() {
+    assert_add_ignores_symlinked_worktree_dir("wt/nested", "wt");
+}
+
 #[test]
 fn add_with_local_worktree_dir_omits_repo_name() {
     let env = TestEnv::new();

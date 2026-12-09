@@ -132,15 +132,13 @@ pub fn repo_worktree_dir(raw: &str, repo_root: &Path, bare: bool) -> Option<Path
     Some(repo_root.join(path))
 }
 
-/// Also true for the names that NTFS and HFS+ open as `.git`, as in git's
-/// `is_ntfs_dotgit` and `is_hfs_dotgit` (path.c).
 fn names_git_dir(name: &str) -> bool {
     let visible: String = name.chars().filter(|&c| !is_hfs_ignorable(c)).collect();
     if visible.eq_ignore_ascii_case(".git") {
         return true;
     }
     let lower = name.to_ascii_lowercase();
-    // NTFS drops trailing dots and spaces, `git~1` is the 8.3 short name, and `:` starts a stream name.
+    // NTFS ignores trailing dots and spaces, `git~1` is the 8.3 name, `:` starts a stream name.
     lower
         .strip_prefix(".git")
         .or_else(|| lower.strip_prefix("git~1"))
